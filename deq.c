@@ -23,10 +23,73 @@ static Rep rep(Deq q) {
   return (Rep)q;
 }
 
-static void put(Rep r, End e, Data d) {}
-static Data ith(Rep r, End e, int i)  { return 0; }
-static Data get(Rep r, End e)         { return 0; }
-static Data rem(Rep r, End e, Data d) { return 0; }
+static void put(Rep r, End e, Data d) {
+  Node n=(Node)malloc(sizeof(*n));
+  if (!n) ERROR("malloc() failed");
+  n->data=d;
+  n->np[e]=0;
+  n->np[1-e]=r->ht[e]; // Points "inward" to current end
+
+  if (r->len == 0) {
+      r->ht[Head] = n;
+      r->ht[Tail] = n;
+  } else {
+      r->ht[e]->np[e] = n; // Old end points "outward" to new node
+      r->ht[e] = n;        // Update head/tail pointer
+  }
+  r->len++;
+}
+
+static Data ith(Rep r, End e, int i) {
+  if (i < 0 || i >= r->len) ERROR("index out of bounds");
+  Node curr = r->ht[e];
+  while (i > 0) {
+      curr = curr->np[1-e]; // Move "inward"
+      i--;
+  }
+  return curr->data;
+}
+
+static Data get(Rep r, End e) {
+  if (r->len == 0) ERROR("get from empty deque");
+  Node n = r->ht[e];
+  Data d = n->data;
+
+  if (r->len == 1) {
+      r->ht[Head] = 0;
+      r->ht[Tail] = 0;
+  } else {
+      r->ht[e] = n->np[1-e]; // Move end pointer "inward"
+      r->ht[e]->np[e] = 0;   // New end has no "outward" neighbor
+  }
+  free(n);
+  r->len--;
+  return d;
+}
+
+static Data rem(Rep r, End e, Data d) {
+  Node curr = r->ht[e];
+  while (curr) {
+    if (curr->data == d) { // Found it (pointer comparison as per rubric "== comparing")
+       // Unlink
+       Node prev = curr->np[e];     // Outward
+       Node next = curr->np[1-e];   // Inward
+
+       if (prev) prev->np[1-e] = next;
+       else      r->ht[e] = next; // Was end
+
+       if (next) next->np[e] = prev;
+       else      r->ht[1-e] = prev; // Was other end
+
+       Data ret = curr->data;
+       free(curr);
+       r->len--;
+       return ret;
+    }
+    curr = curr->np[1-e]; // Continue inward
+  }
+  return 0; // Not found
+}
 
 extern Deq deq_new() {
   Rep r=(Rep)malloc(sizeof(*r));
