@@ -14,6 +14,11 @@ char *dataToStr(Data d) {
   return s;
 }
 
+// Helper for map test
+void printData(Data d) {
+  printf("Map Item: %s\n", (char*)d);
+}
+
 void test_basic() {
   printf("Test: Basic Put/Get\n");
   Deq q = deq_new();
@@ -85,7 +90,22 @@ void test_rem() {
   // Remove remaining
   assert(deq_tail_rem(q, d3) == d3);
   assert(deq_len(q) == 0);
+  
+  // Test removing from empty (should return 0, not crash)
+  assert(deq_head_rem(q, d1) == 0);
 
+  deq_del(q, 0);
+}
+
+void test_map() {
+  printf("Test: map\n");
+  Deq q = deq_new();
+  deq_tail_put(q, "One");
+  deq_tail_put(q, "Two");
+  
+  // Visually inspect output: should print "One" then "Two"
+  deq_map(q, printData);
+  
   deq_del(q, 0);
 }
 
@@ -93,6 +113,7 @@ int main() {
   test_basic();
   test_ith();
   test_rem();
+  test_map();
   printf("All tests passed!\n");
   return 0;
 }

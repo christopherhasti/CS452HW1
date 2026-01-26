@@ -6,16 +6,29 @@
 #include "deq.h"
 #include "error.h"
 
+/**
+ * IMPLEMENTATION STRATEGY: Symmetric Doubly-Linked List
+ * * To satisfy the requirement of "pairwise symmetric operations" without 
+ * code duplication, we use an array of pointers `np[Ends]` in each node.
+ * * - `Ends` is an enum {Head, Tail}.
+ * - `np[e]` (where e is Head or Tail) represents the "OUTWARD" link 
+ * (towards the `e` end of the list).
+ * - `np[1-e]` represents the "INWARD" link (towards the center or other end).
+ * * This allows us to write generic helper functions (put, get, etc.) that 
+ * take an `End` parameter. Calling `put(r, Head, ...)` performs the exact 
+ * symmetric logic to `put(r, Tail, ...)` simply by swapping the indices.
+ */
+
 // indices and size of array of node pointers
 typedef enum { Head, Tail, Ends } End;
 
 typedef struct Node {
-  struct Node *np[Ends]; // next/prev neighbors
+  struct Node *np[Ends]; // np[Head] points to Head-ward neighbor, np[Tail] to Tail-ward
   Data data;
 } *Node;
 
 typedef struct {
-  Node ht[Ends]; // head/tail nodes
+  Node ht[Ends]; // ht[Head] points to the Head node, ht[Tail] points to the Tail node
   int len;
 } *Rep;
 
@@ -25,12 +38,17 @@ static Rep rep(Deq q) {
   return (Rep)q;
 }
 
+/**
+ * put: Add data 'd' to the end 'e'.
+ * logic: Allocates node, links its "inward" pointer to old end, 
+ * updates old end's "outward" pointer to new node.
+ */
 static void put(Rep r, End e, Data d) {
   Node n = (Node)malloc(sizeof(*n));
   if (!n)
     ERROR("malloc() failed");
   n->data = d;
-  n->np[e] = 0;
+  n->np[e] = 0;          // New node is at the edge, so outward is 0
   n->np[1 - e] = r->ht[e]; // Points "inward" to current end
 
   if (r->len == 0) {
@@ -43,6 +61,10 @@ static void put(Rep r, End e, Data d) {
   r->len++;
 }
 
+/**
+ * ith: Retrieve the i-th element starting from end 'e'.
+ * logic: Traverses "inward" 'i' times.
+ */
 static Data ith(Rep r, End e, int i) {
   if (i < 0 || i >= r->len)
     ERROR("index out of bounds");
@@ -54,6 +76,11 @@ static Data ith(Rep r, End e, int i) {
   return curr->data;
 }
 
+/**
+ * get: Remove and return data from end 'e'.
+ * logic: removing the last node updates both Head/Tail to 0.
+ * Otherwise, updates the specific end pointer to move "inward".
+ */
 static Data get(Rep r, End e) {
   if (r->len == 0)
     ERROR("get from empty deque");
@@ -72,24 +99,27 @@ static Data get(Rep r, End e) {
   return d;
 }
 
+/**
+ * rem: Remove the first occurrence of 'd' starting search from end 'e'.
+ * logic: Traverses "inward". If found, relinks neighbors to bypass current node.
+ */
 static Data rem(Rep r, End e, Data d) {
   Node curr = r->ht[e];
   while (curr) {
-    if (curr->data ==
-        d) { // Found it (pointer comparison as per rubric "== comparing")
+    if (curr->data == d) { // Found it (pointer comparison)
       // Unlink
-      Node prev = curr->np[e];     // Outward
-      Node next = curr->np[1 - e]; // Inward
+      Node prev = curr->np[e];     // Outward neighbor
+      Node next = curr->np[1 - e]; // Inward neighbor
 
       if (prev)
         prev->np[1 - e] = next;
       else
-        r->ht[e] = next; // Was end
+        r->ht[e] = next; // Was the end node
 
       if (next)
         next->np[e] = prev;
       else
-        r->ht[1 - e] = prev; // Was other end
+        r->ht[1 - e] = prev; // Was the other end node (list became empty or singleton)
 
       Data ret = curr->data;
       free(curr);
@@ -124,6 +154,7 @@ extern Data deq_tail_ith(Deq q, int i) { return ith(rep(q), Tail, i); }
 extern Data deq_tail_rem(Deq q, Data d) { return rem(rep(q), Tail, d); }
 
 extern void deq_map(Deq q, DeqMapF f) {
+  // Map always traverses Head -> Tail
   for (Node n = rep(q)->ht[Head]; n; n = n->np[Tail])
     f(n->data);
 }
